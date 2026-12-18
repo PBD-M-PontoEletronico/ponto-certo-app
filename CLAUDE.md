@@ -68,3 +68,7 @@ Guia para o Claude Code continuar este projeto sem perder o histórico. Não con
 - Ícone do launcher ainda é o padrão do Flutter.
 - Corrigir o pitch (roteiro e slides): selfie não é "enviada à parte"; numeração WEB-01..12 / APP-01..12 só vale após os merges; Dashboard do painel web ainda é placeholder; "tempo real" é exagero; ver `Claude outputs/` e o README do app.
 - Testar no aparelho o modo relógio e a selfie (ainda não confirmados).
+
+## Histórico detalhado
+@docs/CONTEXTO_DA_SESSAO.md
+@docs/HANDOFF.md
