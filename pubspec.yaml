@@ -1,5 +1,5 @@
 name: meu_ponto
-description: "A new Flutter project."
+description: "PontoCerto: aplicativo de ponto eletronico offline-first com biometria, selfie e GPS."
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev

@@ -5,6 +5,7 @@ import '../services/database_helper.dart';
 import '../services/localizacao_service.dart';
 import '../utils/uuid.dart';
 import 'login_screen.dart';
+import '../theme/app_theme.dart';
 import '../widgets/offline_banner.dart';
 import '../services/biometria_service.dart';
 import '../services/selfie_service.dart';
@@ -392,52 +393,49 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget _buildAvisoRelogio() {
     final aviso = _textoAvisoRelogio(_desvioMs);
-    if (aviso == null) {
-      return Text(
-        'Relógio do aparelho conferido com o servidor ✓',
-        style: TextStyle(fontSize: 12, color: Colors.green.shade700),
-      );
-    }
+    if (aviso == null) return const SizedBox.shrink();
     return Container(
-      padding: const EdgeInsets.all(8),
-      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.all(12),
+      margin: const EdgeInsets.only(bottom: 16),
       decoration: BoxDecoration(
-        color: Colors.orange.shade50,
-        border: Border.all(color: Colors.orange.shade300),
-        borderRadius: BorderRadius.circular(6),
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: AppTheme.alerta),
       ),
-      child: Text(aviso, style: const TextStyle(fontSize: 12)),
+      child: Text(
+        aviso,
+        style: const TextStyle(fontSize: 13, color: AppTheme.texto),
+      ),
     );
   }
 
   /// Situacao da marcacao para o funcionario (APP 07): offline, enviada,
-  /// o que o servidor decidiu, ou falha.
-  String _sufixoSituacao(Map<String, dynamic> m) {
-    final partes = <String>[];
-    if ((m['offline'] as int? ?? 0) == 1) partes.add('batida offline');
+  /// o que o servidor decidiu, ou falha. Devolve texto e cor.
+  (String, Color) _situacaoCurta(Map<String, dynamic> m) {
+    final offline = (m['offline'] as int? ?? 0) == 1;
+    final extra = offline ? ' · batida offline' : '';
     if ((m['enviada'] as int? ?? 0) == 1) {
       switch (m['statusServidor'] as String?) {
         case 'VALIDA':
-          partes.add('válida');
-          break;
+          return ('Válida$extra', AppTheme.sucesso);
         case 'PENDENTE_ANALISE':
-          partes.add('pendente de análise');
-          break;
+          return ('Pendente de análise$extra', AppTheme.alerta);
         case 'RECUSADA':
           final motivo = m['motivoRecusa'] as String?;
-          partes.add(motivo == null || motivo.isEmpty
-              ? 'recusada'
-              : 'recusada: $motivo');
-          break;
+          return (
+            motivo == null || motivo.isEmpty
+                ? 'Recusada'
+                : 'Recusada: $motivo',
+            AppTheme.erro,
+          );
         default:
-          partes.add('enviada');
+          return ('Enviada$extra', AppTheme.textoSuave);
       }
-    } else if ((m['falhaDefinitiva'] as int? ?? 0) == 1) {
-      partes.add('falha no envio');
-    } else {
-      partes.add('aguardando envio');
     }
-    return '  (${partes.join(' - ')})';
+    if ((m['falhaDefinitiva'] as int? ?? 0) == 1) {
+      return ('Falha no envio', AppTheme.erro);
+    }
+    return ('Aguardando envio$extra', AppTheme.alerta);
   }
 
   void _abrir(Widget tela) {
@@ -452,54 +450,111 @@ class _HomeScreenState extends State<HomeScreen> {
     return '${data.hour.toString().padLeft(2, '0')}:${data.minute.toString().padLeft(2, '0')}';
   }
 
+  Widget _linhaMarcacao(Map<String, dynamic> m) {
+    final tipo = m['tipo'] as String;
+    final (situacao, cor) = _situacaoCurta(m);
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 64,
+            child: Text(
+              _formatarHorario(m['dataHora'] as String),
+              style: const TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w700,
+                color: AppTheme.texto,
+              ),
+            ),
+          ),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  _rotulos[tipo] ?? tipo,
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                    color: AppTheme.texto,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(situacao, style: TextStyle(fontSize: 13, color: cor)),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildSecaoPonto() {
     final proximo = _proximoTipo;
 
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _buildAvisoRelogio(),
-        if (_marcacoesHoje.isEmpty)
-          Text(
-            'Nenhuma marcação hoje ainda',
-            style: TextStyle(color: Colors.grey.shade700),
-          )
-        else
-          ..._marcacoesHoje.map((m) {
-            final tipo = m['tipo'] as String;
-            final horario = _formatarHorario(m['dataHora'] as String);
-            return Padding(
-              padding: const EdgeInsets.only(bottom: 4),
-              child: Text(
-                '${_rotulos[tipo] ?? tipo}: $horario${_sufixoSituacao(m)}',
-                style: const TextStyle(fontSize: 15),
-              ),
-            );
-          }),
-        const SizedBox(height: 16),
         if (proximo != null)
           ElevatedButton.icon(
             onPressed: _batendoPonto ? null : _baterPonto,
             icon: _batendoPonto
                 ? const SizedBox(
-              width: 16,
-              height: 16,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            )
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Colors.white,
+                    ),
+                  )
                 : const Icon(Icons.fingerprint),
             label: Text(
-              _batendoPonto
-                  ? 'Registrando...'
-                  : 'Bater ${_rotulos[proximo]}',
+              _batendoPonto ? 'Registrando...' : 'Bater ${_rotulos[proximo]}',
             ),
           )
         else
-          Text(
-            'Marcações do dia concluídas',
-            style: TextStyle(
-              color: Colors.green.shade700,
-              fontWeight: FontWeight.bold,
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 14),
+            child: Text(
+              'Marcações do dia concluídas',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontWeight: FontWeight.w600,
+                color: AppTheme.textoSuave,
+              ),
             ),
           ),
+        const SizedBox(height: 24),
+        const Text(
+          'Hoje',
+          style: TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w700,
+            color: AppTheme.textoSuave,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Card(
+          child: _marcacoesHoje.isEmpty
+              ? const Padding(
+                  padding: EdgeInsets.all(16),
+                  child: Text(
+                    'Nenhuma marcação hoje ainda',
+                    style: TextStyle(color: AppTheme.textoSuave),
+                  ),
+                )
+              : Column(
+                  children: [
+                    for (var i = 0; i < _marcacoesHoje.length; i++) ...[
+                      if (i > 0) const Divider(),
+                      _linhaMarcacao(_marcacoesHoje[i]),
+                    ],
+                  ],
+                ),
+        ),
       ],
     );
   }
@@ -522,9 +577,9 @@ class _HomeScreenState extends State<HomeScreen> {
   List<Widget> _buildEscalasWidgets() {
     if (_escalas.isEmpty) {
       return [
-        Text(
+        const Text(
           'Sem escala cadastrada',
-          style: TextStyle(color: Colors.grey.shade700),
+          style: TextStyle(color: AppTheme.textoSuave, fontSize: 14),
         ),
       ];
     }
@@ -545,8 +600,7 @@ class _HomeScreenState extends State<HomeScreen> {
         padding: const EdgeInsets.only(top: 2),
         child: Text(
           '$nome ($modelo)${turnosTexto.isNotEmpty ? " — $turnosTexto" : ""}',
-          style: TextStyle(color: Colors.grey.shade700, fontSize: 13),
-          textAlign: TextAlign.center,
+          style: const TextStyle(color: AppTheme.textoSuave, fontSize: 14),
         ),
       );
     }).toList();
@@ -606,6 +660,43 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
+  String _dataExtensa() {
+    const dias = [
+      'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira',
+      'sexta-feira', 'sábado', 'domingo',
+    ];
+    const meses = [
+      'janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho',
+      'agosto', 'setembro', 'outubro', 'novembro', 'dezembro',
+    ];
+    final agora = DateTime.now();
+    return '${dias[agora.weekday - 1]}, ${agora.day} de ${meses[agora.month - 1]}';
+  }
+
+  Widget _itemNavegacao(String rotulo, Widget tela) {
+    return InkWell(
+      onTap: () => _abrir(tela),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                rotulo,
+                style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
+                  color: AppTheme.texto,
+                ),
+              ),
+            ),
+            const Icon(Icons.chevron_right, color: AppTheme.textoSuave),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -624,81 +715,77 @@ class _HomeScreenState extends State<HomeScreen> {
           const OfflineBanner(),
           Expanded(
             child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
               child: Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(24),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 520),
                   child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       Text(
-                        _nome != null ? 'Olá, $_nome!' : 'Olá!',
-                        style: const TextStyle(fontSize: 20),
+                        _nome != null ? 'Olá, $_nome' : 'Olá',
+                        style: const TextStyle(
+                          fontSize: 22,
+                          fontWeight: FontWeight.w700,
+                          color: AppTheme.texto,
+                        ),
                       ),
                       const SizedBox(height: 4),
-                      if (_setoresNomes.isNotEmpty)
-                        Text(
-                          _setoresNomes.length == 1
-                              ? 'Setor: ${_setoresNomes.first}'
-                              : 'Setores: ${_setoresNomes.join(', ')}',
-                          style: TextStyle(color: Colors.grey.shade700),
-                        )
-                      else
-                        Text(
-                          'Sem setor alocado',
-                          style: TextStyle(color: Colors.grey.shade700),
+                      Text(
+                        _setoresNomes.isEmpty
+                            ? 'Sem setor alocado'
+                            : (_setoresNomes.length == 1
+                                ? 'Setor: ${_setoresNomes.first}'
+                                : 'Setores: ${_setoresNomes.join(', ')}'),
+                        style: const TextStyle(
+                          fontSize: 14,
+                          color: AppTheme.textoSuave,
                         ),
-                      const SizedBox(height: 4),
+                      ),
                       ..._buildEscalasWidgets(),
-                      const SizedBox(height: 24),
-                      const Divider(),
-                      const SizedBox(height: 8),
+                      const SizedBox(height: 28),
+                      _RelogioAgora(data: _dataExtensa),
+                      const SizedBox(height: 28),
                       _buildSecaoPonto(),
                       const SizedBox(height: 16),
                       const FilaEnvioCard(),
-                      const SizedBox(height: 16),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        alignment: WrapAlignment.center,
-                        children: [
-                          OutlinedButton.icon(
-                            onPressed: () => _abrir(const EspelhoScreen()),
-                            icon: const Icon(Icons.history),
-                            label: const Text('Histórico'),
-                          ),
-                          OutlinedButton.icon(
-                            onPressed: () => _abrir(const EscalaScreen()),
-                            icon: const Icon(Icons.calendar_month),
-                            label: const Text('Minha escala'),
-                          ),
-                          OutlinedButton.icon(
-                            onPressed: () => _abrir(const SolicitacoesScreen()),
-                            icon: const Icon(Icons.fact_check_outlined),
-                            label: const Text('Meus pedidos'),
-                          ),
-                        ],
+                      const SizedBox(height: 24),
+                      Card(
+                        clipBehavior: Clip.antiAlias,
+                        child: Column(
+                          children: [
+                            _itemNavegacao('Histórico', const EspelhoScreen()),
+                            const Divider(),
+                            _itemNavegacao(
+                                'Minha escala', const EscalaScreen()),
+                            const Divider(),
+                            _itemNavegacao(
+                                'Meus pedidos', const SolicitacoesScreen()),
+                          ],
+                        ),
                       ),
                       const SizedBox(height: 24),
                       Text(
                         _ultimaSincronizacao != null
                             ? 'Última atualização: ${_formatarDataHora(_ultimaSincronizacao!)}'
                             : 'Nunca sincronizado',
-                        style: TextStyle(
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
                           fontSize: 12,
-                          color: Colors.grey.shade600,
+                          color: AppTheme.textoSuave,
                         ),
                       ),
-                      const SizedBox(height: 12),
-                      OutlinedButton.icon(
+                      const SizedBox(height: 8),
+                      TextButton.icon(
                         onPressed: _sincronizando ? null : _atualizarAgora,
                         icon: _sincronizando
                             ? const SizedBox(
-                          width: 16,
-                          height: 16,
-                          child:
-                          CircularProgressIndicator(strokeWidth: 2),
-                        )
-                            : const Icon(Icons.refresh),
+                                width: 16,
+                                height: 16,
+                                child:
+                                    CircularProgressIndicator(strokeWidth: 2),
+                              )
+                            : const Icon(Icons.refresh, size: 18),
                         label: Text(
                           _sincronizando ? 'Atualizando...' : 'Atualizar agora',
                         ),
@@ -711,6 +798,45 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Hora atual do aparelho, atualizada a cada segundo. E a mesma hora que
+/// sera gravada na marcacao, entao o funcionario ve o que vai ser registrado.
+class _RelogioAgora extends StatelessWidget {
+  final String Function() data;
+  const _RelogioAgora({required this.data});
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<DateTime>(
+      stream: Stream.periodic(const Duration(seconds: 1), (_) => DateTime.now()),
+      initialData: DateTime.now(),
+      builder: (context, snap) {
+        final t = snap.data!;
+        final hh = t.hour.toString().padLeft(2, '0');
+        final mm = t.minute.toString().padLeft(2, '0');
+        final ss = t.second.toString().padLeft(2, '0');
+        return Column(
+          children: [
+            Text(
+              '$hh:$mm:$ss',
+              style: const TextStyle(
+                fontSize: 52,
+                fontWeight: FontWeight.w700,
+                color: AppTheme.texto,
+                letterSpacing: 1,
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              data(),
+              style: const TextStyle(fontSize: 14, color: AppTheme.textoSuave),
+            ),
+          ],
+        );
+      },
     );
   }
 }

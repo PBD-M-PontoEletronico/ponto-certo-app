@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'screens/splash_screen.dart';
+import 'theme/app_theme.dart';
 
 // Permite navegar (ex: forçar logout) de qualquer lugar do app,
 // mesmo fora de uma tela, como dentro de um service.
@@ -18,10 +19,7 @@ class MeuPontoApp extends StatelessWidget {
       navigatorKey: navigatorKey,
       title: 'PontoCerto',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: Colors.blue),
-        useMaterial3: true,
-      ),
+      theme: AppTheme.claro,
       home: const SplashScreen(),
     );
   }
